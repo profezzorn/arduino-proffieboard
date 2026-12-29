@@ -2,6 +2,7 @@ menu.usb=USB Type
 menu.dosfs=DOSFS
 menu.speed=CPU Speed
 menu.opt=Optimize
+menu.proffiedfu=Uploader
 menu.pclk=Periphereal Clock
 
 # Proffieboard
@@ -16,6 +17,14 @@ Proffieboard-L433CC.upload.maximum_size=262144
 Proffieboard-L433CC.upload.use_1200bps_touch=true
 Proffieboard-L433CC.upload.wait_for_upload_port=false
 Proffieboard-L433CC.upload.native_usb=false
+
+Proffieboard-L433CC.proffie.flash_pages=128
+Proffieboard-L433CC.menu.proffiedfu.original=Original dfu-util 0.9
+Proffieboard-L433CC.menu.proffiedfu.original.proffie.mode=original
+Proffieboard-L433CC.menu.proffiedfu.fast=Proffie Fast
+Proffieboard-L433CC.menu.proffiedfu.fast.proffie.mode=fast
+Proffieboard-L433CC.menu.proffiedfu.normal=Proffie Default
+Proffieboard-L433CC.menu.proffiedfu.normal.proffie.mode=normal
 
 Proffieboard-L433CC.build.mcu=cortex-m4
 Proffieboard-L433CC.build.f_cpu=80000000L
@@ -116,6 +125,14 @@ ProffieboardV2-L433CC.upload.use_1200bps_touch=true
 ProffieboardV2-L433CC.upload.wait_for_upload_port=false
 ProffieboardV2-L433CC.upload.native_usb=false
 
+ProffieboardV2-L433CC.proffie.flash_pages=128
+ProffieboardV2-L433CC.menu.proffiedfu.original=Original dfu-util 0.9
+ProffieboardV2-L433CC.menu.proffiedfu.original.proffie.mode=original
+ProffieboardV2-L433CC.menu.proffiedfu.fast=Proffie Fast
+ProffieboardV2-L433CC.menu.proffiedfu.fast.proffie.mode=fast
+ProffieboardV2-L433CC.menu.proffiedfu.normal=Proffie Default
+ProffieboardV2-L433CC.menu.proffiedfu.normal.proffie.mode=normal
+
 ProffieboardV2-L433CC.build.mcu=cortex-m4
 ProffieboardV2-L433CC.build.f_cpu=80000000L
 ProffieboardV2-L433CC.build.f_pclk=2
@@ -215,6 +232,14 @@ ProffieboardV3-L452RE.upload.maximum_size=507904
 ProffieboardV3-L452RE.upload.use_1200bps_touch=true
 ProffieboardV3-L452RE.upload.wait_for_upload_port=false
 ProffieboardV3-L452RE.upload.native_usb=false
+
+ProffieboardV3-L452RE.proffie.flash_pages=256
+ProffieboardV3-L452RE.menu.proffiedfu.fast=Proffie Fast
+ProffieboardV3-L452RE.menu.proffiedfu.fast.proffie.mode=fast
+ProffieboardV3-L452RE.menu.proffiedfu.normal=Proffie Default
+ProffieboardV3-L452RE.menu.proffiedfu.normal.proffie.mode=normal
+ProffieboardV3-L452RE.menu.proffiedfu.original=Original dfu-util 0.9
+ProffieboardV3-L452RE.menu.proffiedfu.original.proffie.mode=original
 
 ProffieboardV3-L452RE.build.mcu=cortex-m4
 ProffieboardV3-L452RE.build.f_cpu=80000000L

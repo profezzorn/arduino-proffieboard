@@ -117,17 +117,21 @@ recipe.size.regex=^\.(?:boot|text|rodata|data|rodata2|data2|backup)\s+([0-9]+).*
 # --------------
 
 # DFU
+proffie.mode=original
+proffie.flash_pages=0
 tools.stm32l4_dfu.cmd=stm32l4-upload
-tools.stm32l4_dfu.cmd.windows=stm32l4-upload.bat
+tools.stm32l4_dfu.cmd.windows=dfu-progress.ps1
 tools.stm32l4_dfu.path={runtime.platform.path}/tools/windows
 tools.stm32l4_dfu.path.macosx={runtime.platform.path}/tools/macosx
 tools.stm32l4_dfu.path.linux={runtime.platform.path}/tools/linux
 tools.stm32l4_dfu.upload.params.verbose=-v
 tools.stm32l4_dfu.upload.params.quiet=
-tools.stm32l4_dfu.upload.pattern="{path}/{cmd}" "{build.vid}" "{build.pid}" "{build.path}/{build.project_name}.dfu"
+tools.stm32l4_dfu.upload.pattern="{path}/{cmd}" "{build.vid}" "{build.pid}" "{build.path}/{build.project_name}.dfu" "{proffie.mode}" "{proffie.flash_pages}"
+tools.stm32l4_dfu.upload.pattern.windows=powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "{path}/{cmd}" "{build.vid}" "{build.pid}" "{build.path}/{build.project_name}.dfu" "{proffie.mode}" "{proffie.flash_pages}"
 tools.stm32l4_dfu.program.params.verbose=-v
 tools.stm32l4_dfu.program.params.quiet=
-tools.stm32l4_dfu.program.pattern="{path}/{cmd}" "{build.vid}" "{build.pid}" "{build.path}/{build.project_name}.dfu"
+tools.stm32l4_dfu.program.pattern="{path}/{cmd}" "{build.vid}" "{build.pid}" "{build.path}/{build.project_name}.dfu" "{proffie.mode}" "{proffie.flash_pages}"
+tools.stm32l4_dfu.program.pattern.windows=powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "{path}/{cmd}" "{build.vid}" "{build.pid}" "{build.path}/{build.project_name}.dfu" "{proffie.mode}" "{proffie.flash_pages}"
 tools.stm32l4_dfu.erase.params.verbose=-v
 tools.stm32l4_dfu.erase.params.quiet=
 tools.stm32l4_dfu.erase.pattern=

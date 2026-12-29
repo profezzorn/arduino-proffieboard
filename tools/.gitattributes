@@ -1,0 +1,3 @@
+linux/stm32l4-upload text eol=lf
+macosx/stm32l4-upload text eol=lf
+stm32l4-upload-unix text eol=lf
