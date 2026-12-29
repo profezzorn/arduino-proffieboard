@@ -2,7 +2,7 @@ menu.usb=USB Type
 menu.dosfs=DOSFS
 menu.speed=CPU Speed
 menu.opt=Optimize
-menu.proffiedfu=Uploader (Windows)
+menu.proffiedfu=Uploader
 menu.pclk=Periphereal Clock
 
 # Proffieboard
