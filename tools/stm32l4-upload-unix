@@ -1,11 +1,12 @@
 #!/bin/bash
 
-host=$1
-tooldir=$2
-vid=$3
-pid=$4
-image=$5
-mode=${6:-original}
+set -o pipefail
+tooldir=$1
+vid=$2
+pid=$3
+image=$4
+mode=${5:-original}
+pages=${6:-0}
 
 if [[ -z "$vid" || -z "$pid" || ! -f "$image" ]]; then
     echo "Expected a VID, PID and existing DFU image. Got '$image'." >&2
@@ -15,39 +16,49 @@ case "$mode" in
     original|normal|fast) ;;
     *) echo "Unknown uploader mode: $mode" >&2; exit 2 ;;
 esac
+[[ "$pages" =~ ^[0-9]+$ ]] || exit 2
 
-dfu="$tooldir/dfu-util"
+original="$tooldir/dfu-util"
 address=0x08000000:leave
-transfer=()
-if [[ "$host" == linux ]]; then
-    transfer=(-t 4096)
-fi
-
-if [[ "$mode" != original ]]; then
-    arch=
+dfu=
+if [[ "$mode" == original ]] && "$original" --version >/dev/null 2>&1; then
+    dfu=$original
+else
+    # Prefer native code, but the host may also run other architectures.
     case "$(uname -m)" in
-        x86_64|amd64) arch=amd64 ;;
-        aarch64|arm64) arch=arm64 ;;
-        i?86) arch=386 ;;
-        armv7*|armv8l) arch=arm ;;
+        aarch64|arm64) arches=(arm64 arm amd64 386) ;;
+        armv7*|armv8l) arches=(arm arm64 386 amd64) ;;
+        i?86)          arches=(386 amd64 arm arm64) ;;
+        *)             arches=(amd64 386 arm64 arm) ;;
     esac
-    candidate="$tooldir/proffie-dfu-$arch"
-    if [[ -n "$arch" && -x "$candidate" ]] && "$candidate" --version >/dev/null 2>&1; then
-        dfu=$candidate
-        transfer=()
-        if [[ "$mode" == fast ]]; then
+    for arch in "${arches[@]}"; do
+        candidate="$tooldir/proffie-dfu-$arch"
+        [[ -x "$candidate" ]] || continue
+        help=$("$candidate" --help 2>&1) || continue
+        # Some 0.11 builds predate :fast. Keep a standard polling fallback.
+        [[ -n "$dfu" ]] || dfu=$candidate
+        [[ "$mode" == fast ]] || break
+        if grep -q '^[[:space:]]*fast[[:space:]]' <<< "$help"; then
+            dfu=$candidate
             address=0x08000000:fast:leave
+            break
         fi
-    else
+    done
+    if [[ -z "$dfu" ]]; then
+        if [[ "$mode" == original ]] || ! "$original" --version >/dev/null 2>&1; then
+            echo 'No bundled DFU uploader could run.' >&2
+            exit 1
+        fi
+        dfu=$original
         echo 'Proffie uploader unavailable. Using the original dfu-util.'
+    elif [[ "$mode" == original || ( "$mode" == fast && "$address" != *:fast:* ) ]]; then
+        echo 'Requested uploader unavailable. Using standard DFU polling.'
     fi
 fi
 
-# An STM32 DFU device can expose multiple alternate interfaces.
 shopt -s nocasematch
-remaining=..........
 printf 'Waiting for DFU ['
-while :; do
+for ((attempt=0; ; attempt++)); do
     listing=$("$dfu" -l -d ,0483:df11 -a 0) || {
         status=$?
         echo '] device scan failed' >&2
@@ -56,36 +67,62 @@ while :; do
     devices=0
     while IFS= read -r line; do
         [[ "$line" == 'Found DFU: [0483:df11]'* ]] || continue
-        if [[ ! "$line" =~ ,[[:space:]]*alt=([0-9]+), ]]; then
-            echo '] missing DFU alternate setting' >&2
-            exit 1
-        fi
-        if [[ "${BASH_REMATCH[1]}" == 0 ]]; then
-            target=$line
-            ((devices += 1))
-        fi
+        target=$line
+        ((devices += 1))
     done <<< "$listing"
     if ((devices > 1)); then
         echo '] multiple STM32 DFU devices found. Connect only the target board.' >&2
         exit 1
     fi
     if ((devices == 1)); then break; fi
-    if [[ -z "$remaining" ]]; then
+    if ((attempt == 10)); then
         echo '] timed out waiting for STM32 DFU (0483:df11)' >&2
         exit 1
     fi
     printf '#'
-    remaining=${remaining:1}
     sleep 1
 done
 
-# The V3 options share the ROM USB ID with other STM32 boards.
-layout='name="@Internal Flash[[:space:]]*/0x08000000/0*256\*0*2Kg[[:space:]]*"'
-if [[ "$mode" != original && ! "$target" =~ $layout ]]; then
-    echo '] expected the V3 internal flash layout (512 KiB)' >&2
+# The selected board specifies its number of 2 KiB flash pages.
+layout='name="@Internal Flash[[:space:]]*/0x08000000/0*'$pages'\*0*2Kg[[:space:]]*"'
+if [[ "$pages" != 0 && ! "$target" =~ $layout ]]; then
+    echo '] internal flash layout does not match the selected board' >&2
     exit 1
 fi
 
-printf '%s] ready\n' "$remaining"
+printf '%.*s] ready\n' "$((10 - attempt))" '..........'
 printf 'Uploader %s %s\n' "$dfu" "$address"
-exec "$dfu" -d "$vid:$pid,0x0483:0xdf11" "${transfer[@]}" -a 0 -s "$address" -D "$image"
+
+# Arduino starts a new line on each carriage return. Append only new blocks.
+# Read both CR and LF directly so progress is visible during the transfer.
+show_progress() {
+    local char line= marks=0 active=0 target
+    local progress='^[[:space:]]*(Erase|Download)[[:space:]]+\[[^]]*\][[:space:]]*([0-9]+)%[[:space:]]+[0-9]+ bytes[[:space:]]*$'
+    while IFS= read -r -n 1 char || [[ -n "$line" ]]; do
+        if [[ -n "$char" && "$char" != $'\r' ]]; then
+            line+=$char
+            continue
+        fi
+        if [[ "$line" =~ $progress ]]; then
+            if ((!active)); then
+                printf '%-8s |' "${BASH_REMATCH[1]}"
+                active=1
+                marks=0
+            fi
+            target=$((10#${BASH_REMATCH[2]} / 2))
+            for ((; marks < target && marks < 50; marks++)); do printf '█'; done
+            if ((marks == 50)); then
+                printf '| 100%%\n'
+                active=0
+            fi
+        elif [[ "$line" =~ [^[:space:]] ]]; then
+            if ((active)); then echo '| interrupted'; fi
+            active=0
+            printf '%s\n' "$line"
+        fi
+        line=
+    done
+    if ((active)); then echo '| incomplete'; fi
+}
+
+"$dfu" -d "$vid:$pid,0x0483:0xdf11" -a 0 -s "$address" -D "$image" | show_progress

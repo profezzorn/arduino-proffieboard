@@ -1,20 +1,46 @@
-param([string]$Vid, [string]$PidValue, [string]$Image, [ValidateSet('original','normal','fast')][string]$Mode = 'original')
+param(
+    [string]$Vid, [string]$PidValue, [string]$Image,
+    [ValidateSet('original','normal','fast')][string]$Mode = 'original',
+    [uint32]$FlashPages = 0
+)
 
 $ErrorActionPreference = 'Stop'
-$exe = Join-Path $PSScriptRoot 'dfu-util.exe'
-$address = '0x08000000:leave'
-$proffie = Join-Path $PSScriptRoot 'proffie-dfu.exe'
-$isX64 = 'AMD64' -in @($env:PROCESSOR_ARCHITECTURE, $env:PROCESSOR_ARCHITEW6432)
-if ($Mode -ne 'original' -and $isX64 -and (Test-Path -LiteralPath $proffie -PathType Leaf)) {
-    $exe = $proffie
-    if ($Mode -eq 'fast') { $address = '0x08000000:fast:leave' }
-}
 if (!$Vid -or !$PidValue -or !$Image -or !(Test-Path -LiteralPath $Image -PathType Leaf)) {
     [Console]::Error.WriteLine("Expected a VID, PID and existing DFU image. Got '$Image'.")
     exit 2
 }
 
-# Filter for DFU mode only, alternate 0. An STM32 lists several alternates.
+function Get-DfuInfo($path, $option) {
+    # dfu-util writes --help to stderr. Only tolerate errors during the probe.
+    $ErrorActionPreference = 'Continue'
+    if (Test-Path -LiteralPath $path -PathType Leaf) {
+        try {
+            $info = & $path $option 2>&1
+            if ($LASTEXITCODE -eq 0) { return ($info -join [Environment]::NewLine) }
+        } catch { return $null }
+    }
+}
+
+$original = Join-Path $PSScriptRoot 'dfu-util.exe'
+$proffie = Join-Path $PSScriptRoot 'proffie-dfu.exe'
+$address = '0x08000000:leave'
+if ($Mode -eq 'original' -and (Get-DfuInfo $original --version)) {
+    $exe = $original
+} elseif (($info = Get-DfuInfo $proffie --help)) {
+    $exe = $proffie
+    if ($Mode -eq 'fast' -and $info -match '(?m)^\s*fast\s') {
+        $address = '0x08000000:fast:leave'
+    } elseif ($Mode -ne 'normal') {
+        [Console]::WriteLine('Requested uploader unavailable. Using standard DFU polling.')
+    }
+} elseif ($Mode -ne 'original' -and (Get-DfuInfo $original --version)) {
+    $exe = $original
+    [Console]::WriteLine('Proffie uploader unavailable. Using the original dfu-util.')
+} else {
+    [Console]::Error.WriteLine('No bundled DFU uploader could run.')
+    exit 1
+}
+
 [Console]::Write('Waiting for DFU [')
 for ($attempt = 0; ; $attempt++) {
     $listing = & $exe -l -d ',0483:df11' -a 0
@@ -22,15 +48,7 @@ for ($attempt = 0; ; $attempt++) {
         [Console]::Error.WriteLine('] device scan failed')
         exit $LASTEXITCODE
     }
-    $devices = @()
-    foreach ($line in $listing) {
-        if ($line -notmatch '^Found DFU: \[0483:df11\]') { continue }
-        if ($line -notmatch ',\s*alt=([0-9]+),') {
-            [Console]::Error.WriteLine('] missing DFU alternate setting')
-            exit 1
-        }
-        if ($Matches[1] -eq '0') { $devices += $line }
-    }
+    $devices = @($listing) -match '^Found DFU: \[0483:df11\]'
     if ($devices.Count -gt 1) {
         [Console]::Error.WriteLine('] multiple STM32 DFU devices found. Connect only the target board.')
         exit 1
@@ -43,10 +61,10 @@ for ($attempt = 0; ; $attempt++) {
     [Console]::Write('#')
     Start-Sleep -Seconds 1
 }
-# The V3 options share the ROM USB ID with other STM32 boards.
-if ($Mode -ne 'original' -and
-    $devices[0] -notmatch 'name="@Internal Flash\s*/0x08000000/0*256\*0*2Kg\s*"') {
-    [Console]::Error.WriteLine('] expected the V3 internal flash layout (512 KiB)')
+# The selected board specifies its number of 2 KiB flash pages.
+$layout = 'name="@Internal Flash\s*/0x08000000/0*' + $FlashPages + '\*0*2Kg\s*"'
+if ($FlashPages -and $devices[0] -notmatch $layout) {
+    [Console]::Error.WriteLine('] internal flash layout does not match the selected board')
     exit 1
 }
 [Console]::WriteLine(('.' * (10 - $attempt)) + '] ready')
