@@ -2,6 +2,7 @@ menu.usb=USB Type
 menu.dosfs=DOSFS
 menu.speed=CPU Speed
 menu.opt=Optimize
+menu.proffiedfu=Uploader (Windows)
 menu.pclk=Periphereal Clock
 
 # Proffieboard
@@ -215,6 +216,13 @@ ProffieboardV3-L452RE.upload.maximum_size=507904
 ProffieboardV3-L452RE.upload.use_1200bps_touch=true
 ProffieboardV3-L452RE.upload.wait_for_upload_port=false
 ProffieboardV3-L452RE.upload.native_usb=false
+
+ProffieboardV3-L452RE.menu.proffiedfu.fast=Proffie Fast
+ProffieboardV3-L452RE.menu.proffiedfu.fast.proffie.mode=fast
+ProffieboardV3-L452RE.menu.proffiedfu.normal=Proffie Default
+ProffieboardV3-L452RE.menu.proffiedfu.normal.proffie.mode=normal
+ProffieboardV3-L452RE.menu.proffiedfu.original=Original dfu-util 0.9
+ProffieboardV3-L452RE.menu.proffiedfu.original.proffie.mode=original
 
 ProffieboardV3-L452RE.build.mcu=cortex-m4
 ProffieboardV3-L452RE.build.f_cpu=80000000L
